@@ -1236,6 +1236,24 @@ QPushButton#SegBtn[active="true"], QPushButton#FilterPill[active="true"] {{
     border: 1px solid {bs};
     color: {t["text_strong"]};
 }}
+QPushButton#AuthSegBtn {{
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    color: {t["muted"]};
+    padding: 0px 8px;
+    font-size: 12px;
+    min-height: 24px;
+    max-height: 24px;
+}}
+QPushButton#AuthSegBtn:hover {{
+    color: {t["text_strong"]};
+}}
+QPushButton#AuthSegBtn[active="true"] {{
+    background-color: {t["surface_2"]};
+    border: 1px solid {bs};
+    color: {t["text_strong"]};
+}}
 
 /* 9. 输入框、下拉框与步进框（清晰轮廓 + 品牌主色聚焦） */
 QLineEdit, QSpinBox, QComboBox, QTextEdit, QPlainTextEdit {{
