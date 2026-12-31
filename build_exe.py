@@ -22,8 +22,10 @@ def main() -> int:
     write_build_meta(PROJECT_ROOT, version, repo)
     print(f"构建版本：v{version} | 自动更新仓库：{repo or '未预设（可于系统设置或 CI 中指定）'}")
 
-    icon_path = generate_ico_file(PROJECT_ROOT / "assets" / "app_icon.ico")
-    print(f"已生成程序图标：{icon_path}")
+    icon_path = PROJECT_ROOT / "assets" / "app_icon.ico"
+    if not icon_path.exists():
+        icon_path = generate_ico_file(icon_path)
+    print(f"使用程序图标：{icon_path}")
 
     dist_dir = PROJECT_ROOT / "发布程序"
     build_dir = PROJECT_ROOT / "build"
