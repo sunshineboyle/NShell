@@ -1,0 +1,64 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="NShell"
+           Manufacturer="NShell"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="A7D9E4C2-6B51-4F88-9C3A-2E7B8D4F1A06"
+           Scope="perMachine"
+           Language="2052"
+           Codepage="65001">
+
+    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的 NShell，无需降级安装。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="NShellAppIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="NShellAppIcon" />
+    <Property Id="ARPHELPLINK" Value="$(var.ProjectUrl)" />
+    <Property Id="ARPURLINFOABOUT" Value="$(var.ProjectUrl)" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="NShell" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="NShellMenuFolder" Name="NShell" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="NShellMainExe" Guid="3F2C8B14-9A72-4E6D-B142-8C5F3D7E9A11">
+        <File Id="NShellExeFile" Source="$(var.SourceExe)" Name="NShell.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="NShellInstalledMarker" Guid="7C9E1D23-5A44-4B8E-8210-6F3A9C5D2B44">
+        <File Id="InstalledMarkerFile" Source="$(var.MarkerFile)" Name=".nshell_installed" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcutComp" Directory="NShellMenuFolder" Guid="8E4A2F61-3C19-4D7B-A832-1E9B4C6D5F77">
+      <Shortcut Id="StartMenuShortcut"
+                Name="NShell"
+                Description="NShell SSH 与 SFTP 客户端"
+                Target="[INSTALLFOLDER]NShell.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="NShellAppIcon" />
+      <RemoveFolder Id="RemoveNShellMenuFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\NShell" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcutComp" Directory="DesktopFolder" Guid="5B1D9E38-6F24-4A89-93C1-4D7E2A8F6B22">
+      <Shortcut Id="DesktopShortcut"
+                Name="NShell"
+                Description="NShell SSH 与 SFTP 客户端"
+                Target="[INSTALLFOLDER]NShell.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="NShellAppIcon" />
+      <RegistryValue Root="HKCU" Key="Software\NShell" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="MainFeature" Title="NShell 桌面客户端" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="StartMenuShortcutComp" />
+      <ComponentRef Id="DesktopShortcutComp" />
+    </Feature>
+  </Package>
+</Wix>

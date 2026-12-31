@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NShell</title>
+  <link rel="stylesheet" href="/static/vendor/xterm.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- 可选访问口令遮罩 -->
+  <div id="authOverlay" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="brand-inline">
+          <span class="brand-mark">&gt;_</span>
+          <span class="section-title">NShell 访问验证</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text" style="margin:0;">当前内网服务已开启口令保护，请输入访问口令进入控制台。</p>
+        <input id="inpAuthPwd" type="password" class="input" placeholder="输入访问口令" autocomplete="current-password" />
+        <div id="authErr" class="error-text hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnAuthSubmit" class="btn btn-cta">进入控制台</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NShell 旗舰一体化工作台骨架（与桌面版 100% 同源对齐） -->
+  <div id="appShell" class="app-shell">
+    <!-- 1. 40px 一体化无边框风格顶栏 -->
+    <header class="top-bar">
+      <button class="brand-btn" id="brandHome" title="返回主机库 (Ctrl+1)">
+        <span class="brand-mark">&gt;_</span>
+        <span class="brand-name">NShell</span>
+      </button>
+
+      <div class="bar-divider"></div>
+
+      <nav id="tabList" class="tab-strip"></nav>
+      <button id="btnPlusTab" class="icon-btn" title="新建主机或快速连接已有服务器">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+      </button>
+
+      <div class="top-spacer"></div>
+
+      <!-- 124px 精致 Ctrl+K 速搜胶囊 -->
+      <button id="btnOpenPalette" class="cmd-trigger" title="全局命令面板：秒搜主机、指令，或直接输入 user@ip 回车直连 (Ctrl+K)">
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L13.8 13.8" stroke-linecap="round"/></svg>
+        <span class="cmd-label">速搜</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+
+      <!-- 克制的线性矢量图标工具组 -->
+      <div class="top-tools">
+        <button id="navSnippets" class="icon-btn" title="展开/收起常用指令库">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 4.5L6.2 8l-3.6 3.5M7.8 11.5h5.6"/></svg>
+        </button>
+        <button id="btnBroadcast" class="icon-btn" title="多机同步输入（实时群发到全部在线主机）">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><circle cx="8" cy="8" r="1.4"/><path d="M5.1 10.9a4.1 4.1 0 0 1 0-5.8M10.9 5.1a4.1 4.1 0 0 1 0 5.8M2.9 13.1a7.2 7.2 0 0 1 0-10.2M13.1 2.9a7.2 7.2 0 0 1 0 10.2"/></svg>
+        </button>
+        <button id="btnBatchInspect" class="icon-btn" title="多机并发巡检与同屏对比">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><rect x="2.2" y="2.4" width="4.8" height="4.8" rx="1"/><rect x="9" y="2.4" width="4.8" height="4.8" rx="1"/><rect x="2.2" y="9" width="4.8" height="4.6" rx="1"/><rect x="9" y="9" width="4.8" height="4.6" rx="1"/></svg>
+        </button>
+        <button id="navTheme" class="icon-btn" title="切换内置主题（深空黑曜 / 钛金纯白 / 午夜琥珀等 6 套）">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor"/></svg>
+        </button>
+        <button id="navSettings" class="icon-btn" title="系统设置（配色、光标、高亮规则、右键行为、归档与自动重连）">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 多机同步广播提示横幅 -->
+    <div id="broadcastBanner" class="warn-banner hidden">
+      <span id="broadcastInfo">多机同步输入已开启</span>
+      <button id="btnStopBroadcast" class="btn btn-mini-danger">关闭同步</button>
+    </div>
+
+    <!-- 2. 主体工作区：页面区 + 右侧常用指令滑出抽屉 -->
+    <div class="workspace-body">
+      <main id="viewContainer" class="view-container">
+        <!-- 主机控制台（212px 左侧 Vault 导航栏 + 右侧主机视图） -->
+        <section id="hostsPage" class="hosts-layout">
+          <aside class="vault-sidebar">
+            <div class="vault-top-cta">
+              <button id="btnNewHost" class="btn btn-cta btn-block">+ 新建主机</button>
+            </div>
+
+            <div class="vault-scroll">
+              <div class="vault-section-title">资源视图</div>
+              <div id="vaultViews" class="vault-nav-group"></div>
+
+              <div class="vault-section-title" style="margin-top:14px;">环境分组</div>
+              <div id="vaultGroups" class="vault-nav-group"></div>
+            </div>
+
+            <div class="vault-footer">
+              <button id="btnQuickConnect" class="vault-util-btn">
+                <span class="vault-slot">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 1.8L3.6 9.2h4.2l-1 5 5.6-7.4H8.2l1-5z"/></svg>
+                </span>
+                <span>快速临时连接</span>
+              </button>
+              <button id="btnImportSSH" class="vault-util-btn">
+                <span class="vault-slot">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.4v7.6M5 7.4L8 10.4l3-3M2.8 11.2v1.6a1 1 0 0 0 1 1h8.4a1 1 0 0 0 1-1v-1.6"/></svg>
+                </span>
+                <span>导入 SSH Config</span>
+              </button>
+              <button id="btnBackupMenu" class="vault-util-btn">
+                <span class="vault-slot">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="7.2" width="9.6" height="6.4" rx="1.4"/><path d="M5.4 7.2V5.3a2.6 2.6 0 0 1 5.2 0v1.9"/></svg>
+                </span>
+                <span>加密备份与恢复</span>
+              </button>
+            </div>
+          </aside>
+
+          <div class="hosts-main">
+            <div class="hosts-header">
+              <div class="hosts-title-col">
+                <div class="hosts-title-row">
+                  <h1 id="hostsTitle" class="page-title">全部主机</h1>
+                  <span id="hostsStatsPill" class="status-count-badge">
+                    <span class="badge-dot"></span>
+                    <span class="badge-val">0</span>
+                    <span class="badge-unit">台</span>
+                  </span>
+                </div>
+                <div class="hosts-subtitle">
+                  <span>双击任意主机秒进终端</span>
+                  <span class="sep-dot">·</span>
+                  <span>悬停显示快捷操作</span>
+                  <span class="sep-dot">·</span>
+                  <span>凭据本机加密存储</span>
+                </div>
+              </div>
+
+              <div class="hosts-controls">
+                <input id="inpHostSearch" class="host-search-input" placeholder="筛选名称、地址或分组..." />
+                <div class="view-toggle-group" title="切换卡片 / 列表视图">
+                  <button id="btnViewCard" class="view-toggle-btn active" title="卡片视图">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.3" y="2.3" width="4.6" height="4.6" rx="1"/><rect x="9.1" y="2.3" width="4.6" height="4.6" rx="1"/><rect x="2.3" y="9.1" width="4.6" height="4.6" rx="1"/><rect x="9.1" y="9.1" width="4.6" height="4.6" rx="1"/></svg>
+                  </button>
+                  <button id="btnViewTable" class="view-toggle-btn" title="紧凑列表视图">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.6 4.2h1.2M6 4.2h7.4M2.6 8h1.2M6 8h7.4M2.6 11.8h1.2M6 11.8h7.4"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="hostsGridWrap" class="hosts-scroll"></div>
+          </div>
+        </section>
+
+        <!-- 动态会话工作区容器 -->
+        <div id="sessionsHost" class="sessions-host hidden"></div>
+      </main>
+
+      <!-- 右侧滑出式常用指令抽屉 -->
+      <aside id="snippetDrawer" class="snippet-drawer hidden">
+        <div class="drawer-header">
+          <span class="section-title">常用指令库</span>
+          <div class="row-actions">
+            <button id="btnAddSnippet" class="btn btn-mini-primary">+ 新增</button>
+            <button id="btnCloseSnippets" class="icon-btn" title="收起">×</button>
+          </div>
+        </div>
+        <div class="drawer-sub">
+          <input id="inpSnippetSearch" class="input input-sm" placeholder="筛选指令名称或用途..." />
+          <div id="snippetGroupPills" class="pill-wrap"></div>
+        </div>
+        <div id="snippetList" class="drawer-scroll"></div>
+      </aside>
+    </div>
+
+    <!-- 3. 底部 24px 极细工程状态栏 -->
+    <footer class="status-bar">
+      <span id="statusMessage">就绪 · Ctrl+K 速搜 · Ctrl+B 切换文件栏 · Ctrl+\ 同页分屏</span>
+      <span id="statusMetrics" class="mono-muted">主机 0 台 · 在线 0 台</span>
+    </footer>
+  </div>
+
+  <!-- 弹窗、右侧滑出抽屉、气泡与轻提示容器 -->
+  <div id="modalRoot"></div>
+  <div id="popoverRoot"></div>
+  <div id="toastRoot" class="toast-root"></div>
+  <input id="hiddenFileInput" type="file" class="hidden" />
+
+  <script src="/static/vendor/xterm.min.js"></script>
+  <script src="/static/vendor/addon-fit.min.js"></script>
+  <script src="/static/vendor/addon-search.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

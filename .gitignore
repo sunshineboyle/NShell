@@ -1,0 +1,27 @@
+# Python / 虚拟环境
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 构建产物与临时文件
+build/
+build_web/
+dist/
+release_dist/
+*.spec
+app/core/_build_meta.py
+
+# 敏感配置数据、凭据、日志与发布程序（严禁提交到公开仓库！）
+配置数据/
+发布程序/
+*.nshell
+*.log
+tests/screenshots/
+
+# IDE / 系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
