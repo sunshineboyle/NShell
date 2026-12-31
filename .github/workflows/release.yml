@@ -17,6 +17,10 @@ permissions:
 jobs:
   release-windows:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      QT_QPA_PLATFORM: "offscreen"
     defaults:
       run:
         shell: pwsh
@@ -63,7 +67,9 @@ jobs:
           NSHELL_GITHUB_REPO: ${{ github.repository }}
         run: |
           python build_exe.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python build_web_exe.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install WiX Toolset & Build MSI Installer
         env:
