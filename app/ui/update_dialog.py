@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtCore import QObject, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
@@ -27,26 +27,37 @@ from app.core.updater import ReleaseInfo, apply_downloaded_update, check_for_upd
 from app.core.version import APP_VERSION, get_install_mode_label
 
 
-class UpdateCheckThread(QThread):
-    """后台非阻塞检查 GitHub Releases 最新版本。"""
+_ACTIVE_BG_WORKERS: set[QObject] = set()
+
+
+class UpdateCheckThread(QObject):
+    """后台守护线程非阻塞检查 GitHub Releases 新版本（退出进程零阻塞、绝不触发 QThread 销毁异常）。"""
 
     update_available = Signal(object)  # ReleaseInfo
     up_to_date = Signal()
     failed = Signal(str)
 
-    def __init__(self, repo: str, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, repo: str, timeout: float = 8.0, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._repo = repo
+        self._timeout = timeout
 
-    def run(self) -> None:
+    def start(self) -> None:
+        _ACTIVE_BG_WORKERS.add(self)
+        t = threading.Thread(target=self._run, name="nshell-update-check", daemon=True)
+        t.start()
+
+    def _run(self) -> None:
         try:
-            info = check_for_updates(self._repo, current_version=APP_VERSION)
+            info = check_for_updates(self._repo, current_version=APP_VERSION, timeout=self._timeout)
             if info is not None:
                 self.update_available.emit(info)
             else:
                 self.up_to_date.emit()
         except Exception as exc:
             self.failed.emit(str(exc))
+        finally:
+            _ACTIVE_BG_WORKERS.discard(self)
 
 
 class _UpdateDownloadThread(QThread):
@@ -169,7 +180,7 @@ class UpdateDialog(QDialog):
             self.lbl_title.setText("尚未配置 GitHub 更新仓库")
             self.lbl_meta.setText("请在「系统设置 → 常规与外观 → 更新仓库」填入您的 GitHub 仓库（如 用户名/NShell）。")
             return
-        self._check_thread = UpdateCheckThread(self._repo, self)
+        self._check_thread = UpdateCheckThread(self._repo, timeout=8.0, parent=None)
         self._check_thread.update_available.connect(self._show_release)
         self._check_thread.up_to_date.connect(self._show_up_to_date)
         self._check_thread.failed.connect(self._show_error)
@@ -264,6 +275,12 @@ class UpdateDialog(QDialog):
         if self._dl_thread is not None and self._dl_thread.isRunning():
             self._dl_thread.cancel()
             self._dl_thread.wait(800)
-        if self._check_thread is not None and self._check_thread.isRunning():
-            self._check_thread.wait(500)
+        if self._check_thread is not None:
+            try:
+                self._check_thread.update_available.disconnect(self._show_release)
+                self._check_thread.up_to_date.disconnect(self._show_up_to_date)
+                self._check_thread.failed.disconnect(self._show_error)
+            except Exception:
+                pass
+            self._check_thread = None
         super().closeEvent(event)

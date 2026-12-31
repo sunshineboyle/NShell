@@ -95,7 +95,10 @@ class MainWindow(QMainWindow):
         # 启动 3.5 秒后静默检查 GitHub Releases 新版本（纯离线/未配置仓库时零开销跳过）
         self._pending_update = None
         self._bg_update_thread = None
-        QTimer.singleShot(3500, self._maybe_check_updates_silently)
+        self._update_check_timer = QTimer(self)
+        self._update_check_timer.setSingleShot(True)
+        self._update_check_timer.timeout.connect(self._maybe_check_updates_silently)
+        self._update_check_timer.start(3500)
 
         # 全局工程快捷键
         self._shortcut_palette = QShortcut(QKeySequence("Ctrl+K"), self)
@@ -1079,7 +1082,7 @@ class MainWindow(QMainWindow):
             return
         from app.ui.update_dialog import UpdateCheckThread
 
-        self._bg_update_thread = UpdateCheckThread(repo, self)
+        self._bg_update_thread = UpdateCheckThread(repo, timeout=5.0, parent=None)
         self._bg_update_thread.update_available.connect(self._on_bg_update_available)
         self._bg_update_thread.start()
 
@@ -1106,8 +1109,13 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._idle_mem_timer.stop()
-        if self._bg_update_thread is not None and self._bg_update_thread.isRunning():
-            self._bg_update_thread.wait(400)
+        self._update_check_timer.stop()
+        if self._bg_update_thread is not None:
+            try:
+                self._bg_update_thread.update_available.disconnect(self._on_bg_update_available)
+            except Exception:
+                pass
+            self._bg_update_thread = None
         for tab in list(self._session_tabs):
             tab.close_session()
         if self._transfer_panel is not None:

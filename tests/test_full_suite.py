@@ -687,6 +687,21 @@ class DesktopUIAndZeroEnglishAuditTestCase(unittest.TestCase):
         win.host_drawer.close_drawer()
         _pump_events(80)
 
+        # 校验点击「编辑主机」正常弹出滑出抽屉、回填全部字段并可成功保存修改
+        win._edit_connection(prof)
+        _pump_events(120)
+        self.assertTrue(win.host_drawer.isVisible())
+        self.assertEqual(win.host_drawer.inp_host.text(), prof.host)
+        self.assertEqual(win.host_drawer.inp_user.text(), prof.username)
+        self.assertEqual(win.host_drawer.inp_timeout.value(), prof.timeout_seconds)
+        win.host_drawer.inp_remark.setText("编辑保存回归验证通过")
+        win.host_drawer._on_submit()
+        _pump_events(120)
+        self.assertFalse(win.host_drawer.isVisible())
+        updated_prof = self.store.get_connection(prof.id)
+        self.assertIsNotNone(updated_prof)
+        self.assertEqual(updated_prof.remark, "编辑保存回归验证通过")
+
         win.hosts_page.set_view_mode("table")
         _pump_events(120)
         win.grab().save(str(shot_dir / "01e_hosts_table_dark.png"))

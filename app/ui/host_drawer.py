@@ -411,8 +411,8 @@ class HostEditorDrawer(QWidget):
         self.inp_key_path.setText(profile.private_key_path if profile else "")
         self.inp_passphrase.setText(profile.passphrase if profile else "")
         self.inp_name.setText(profile.name if profile else "")
-        self.inp_init_dir.setText(profile.initial_dir if profile else "")
-        self.inp_timeout.setValue(profile.timeout if profile else 12)
+        self.inp_init_dir.setText(profile.default_dir if profile else "")
+        self.inp_timeout.setValue(profile.timeout_seconds if profile else 15)
         self.inp_remark.setText(profile.remark if profile else "")
 
         # 填充已有分组下拉
@@ -516,8 +516,10 @@ class HostEditorDrawer(QWidget):
             return "请填写服务器地址"
         if not self.inp_user.text().strip():
             return "请填写登录账号"
-        if self._auth_mode == "private_key" and not self.inp_key_path.text().strip():
-            return "请选择私钥文件"
+        if self._auth_mode == "private_key":
+            has_inline_key = bool(self._origin and self._origin.private_key)
+            if not self.inp_key_path.text().strip() and not has_inline_key:
+                return "请选择私钥文件"
         return None
 
     def _build_profile(self) -> ConnectionProfile:
@@ -533,10 +535,12 @@ class HostEditorDrawer(QWidget):
             username=self.inp_user.text().strip(),
             auth_type=self._auth_mode,
             password=self.inp_password.text() if self._auth_mode == "password" else "",
+            private_key=self._origin.private_key if (self._origin and self._auth_mode == "private_key") else "",
             private_key_path=self.inp_key_path.text().strip() if self._auth_mode == "private_key" else "",
             passphrase=self.inp_passphrase.text() if self._auth_mode == "private_key" else "",
-            initial_dir=self.inp_init_dir.text().strip(),
-            timeout=int(self.inp_timeout.value()),
+            default_dir=self.inp_init_dir.text().strip(),
+            timeout_seconds=int(self.inp_timeout.value()),
+            keepalive_seconds=self._origin.keepalive_seconds if self._origin else 30,
             remark=self.inp_remark.text().strip(),
             terminal_theme=str(self.cmb_theme.currentData() or ""),
             jump_host_id=str(self.cmb_jump_host.currentData() or ""),

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Tuple
 
 APP_NAME = "NShell"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 DEFAULT_GITHUB_REPO = "sunshineboyle/NShell"  # 默认 GitHub 更新仓库，可由构建元数据或系统设置覆盖
 
 # 尝试加载由 build_exe.py / GitHub Actions 自动生成的构建元数据

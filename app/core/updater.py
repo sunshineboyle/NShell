@@ -78,6 +78,37 @@ def _select_release_asset(assets: list, prefer_msi: bool) -> Tuple[str, str, int
     return (chosen[0], chosen[1], chosen[2], chosen[3], sha_url)
 
 
+def _check_via_web_redirect(slug: str, current_version: str, want_msi: bool, timeout: float) -> Optional[ReleaseInfo]:
+    """当 GitHub API 触发匿名限流（HTTP 403）时，降级通过 releases/latest 网页重定向探测最新标签（免限流）。"""
+    latest_url = f"https://github.com/{slug}/releases/latest"
+    req = _make_request(latest_url, accept="text/html")
+    with _urlopen(req, timeout=timeout) as resp:
+        final_url = resp.geturl()
+    m = re.search(r"/releases/tag/([^/?#]+)", final_url)
+    if not m:
+        return None
+    tag = m.group(1).strip()
+    latest_ver = tag.lstrip("vV")
+    if not latest_ver or compare_versions(latest_ver, current_version) <= 0:
+        return None
+    kind = "msi" if want_msi else "exe"
+    asset_name = f"NShell-{tag}-win64.{kind}"
+    base_dl = f"https://github.com/{slug}/releases/download/{tag}"
+    return ReleaseInfo(
+        version=latest_ver,
+        tag_name=tag,
+        title=f"NShell {tag}",
+        notes=f"已检测到新版本 {tag}（点击「立即下载并更新」将自动下载并校验 SHA256 完整性，也可打开 GitHub 页面查看完整更新说明）。",
+        html_url=final_url,
+        published_at="",
+        asset_name=asset_name,
+        asset_url=f"{base_dl}/{asset_name}",
+        asset_size=0,
+        asset_kind=kind,
+        sha256_url=f"{base_dl}/SHA256SUMS.txt",
+    )
+
+
 def check_for_updates(
     repo: str,
     current_version: str = APP_VERSION,
@@ -89,6 +120,7 @@ def check_for_updates(
     if not slug:
         raise ValueError("尚未配置有效的 GitHub 更新仓库（格式示例：用户名/NShell）")
 
+    want_msi = is_installed_mode() if prefer_msi is None else bool(prefer_msi)
     api_url = f"https://api.github.com/repos/{slug}/releases/latest"
     try:
         with _urlopen(_make_request(api_url), timeout=timeout) as resp:
@@ -97,7 +129,11 @@ def check_for_updates(
         if exc.code == 404:
             return None
         if exc.code == 403:
-            raise RuntimeError("GitHub 接口访问频率受限，请稍后再试。") from exc
+            # 匿名 API 限流时自动切换至网页重定向免限流通道
+            try:
+                return _check_via_web_redirect(slug, current_version, want_msi, timeout)
+            except Exception:
+                raise RuntimeError("GitHub 接口访问频率受限，请稍后再试。") from exc
         raise RuntimeError(f"检查更新失败（状态码 {exc.code}），请检查网络后重试。") from exc
     except Exception as exc:
         raise RuntimeError(f"无法连接 GitHub 更新服务器：{exc}") from exc
@@ -113,7 +149,6 @@ def check_for_updates(
     if compare_versions(latest_ver, current_version) <= 0:
         return None
 
-    want_msi = is_installed_mode() if prefer_msi is None else bool(prefer_msi)
     asset_name, asset_url, asset_size, asset_kind, sha_url = _select_release_asset(data.get("assets", []), want_msi)
 
     pub_raw = str(data.get("published_at") or "")
